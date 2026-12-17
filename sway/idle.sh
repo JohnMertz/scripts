@@ -78,7 +78,7 @@ function usage() {
 
     Timeouts define statically in the program.
 
-    Idle modes are additive, thus the idle_mode is the final action you would like to run in the 
+    Idle modes are additive, thus the idle_mode is the final action you would like to run in the
     sequence. For example: 'sleep' mode will enable 'fade', 'lock', and 'sleep', but not 'hibernate'
 
     --ignore_mode   - Run <option> even if in a lower mode in the sequence
@@ -149,15 +149,12 @@ elif [[ $1 == "fade" ]]; then
     ${HOME}/scripts/thinkpad/kbd_backlight.pl sleep
     if [[ ! -e $HOME/.local/state/sway-hidden ]]; then
       kill -USR2 $(cat $HOME/.local/state/sway-transparency)
-      swaync-client -D >$DNDSTATE
-      swaync-client -dn
     fi
   fi
   echo -n "fade" >$CURRENT
 elif [[ $1 == "unfade" ]]; then
   if [[ -e $HOME/.local/state/sway-hidden ]]; then
     kill -USR2 $(cat $HOME/.local/state/sway-transparency)
-    [[ $(cat $DNDSTATE) == false ]] && swaync-client -df
   fi
   ${HOME}/scripts/thinkpad/kbd_backlight.pl restore
   echo -n "awake" >$CURRENT
@@ -174,9 +171,12 @@ elif [[ $1 == "lock" ]]; then
   if [[ $(modetonum $IDLEMODE) -gt 2 ]]; then
     swaylock -f -c 00000000
   fi
+  swaync-client -D >$DNDSTATE
+  swaync-client -dn
   echo -n "lock" >$CURRENT
 elif [[ $1 == "unlock" ]]; then
   kill -USR1 $(pgrep swaylock)
+  [[ $(cat $DNDSTATE) == false ]] && swaync-client -df
   echo -n "undim" >$CURRENT
 elif [[ $1 == "sleep" ]]; then
   if [[ $(modetonum $IDLEMODE) -gt 3 ]]; then
