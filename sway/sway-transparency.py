@@ -54,12 +54,19 @@ def show_hide(ipc, opacity):
 
 def fade(ipc, opacity):
   global flag
+  global cancel_fade
   if os.path.exists(flag):
+    cancel_fade = True
+    time.sleep(0.02)
     show_hide(ipc, opacity)
     return
+  Path(flag).touch()
   for i in range(1,100):
     for workspace in ipc.get_tree().workspaces():
       for w in workspace:
+        if cancel_fade:
+          cancel_fade = False
+          return
         if w.focused:
           w.command("opacity "+str(1-(i/100)))
         elif float(opacity) * 100 >= i:
@@ -67,8 +74,10 @@ def fade(ipc, opacity):
     time.sleep(0.01)
   for workspace in ipc.get_tree().workspaces():
     for w in workspace:
+      if cancel_fade:
+        cancel_fade = False
+        return
       w.command("opacity 0")
-  Path(flag).touch()
 
 def remove_opacity(ipc):
   global pid
@@ -117,6 +126,7 @@ if __name__ == "__main__":
   ipc = i3ipc.Connection()
   prev_focused = None
   prev_workspace = ipc.get_tree().find_focused().workspace().num
+  cancel_fade = False
 
   for window in ipc.get_tree():
     if window.focused:
