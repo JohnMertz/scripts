@@ -6,21 +6,14 @@ SAVE="Save:"
 
 cd ${HOME}/scripts/tofi/grimshot
 
-HEIGHT=$(swaymsg -t get_outputs | jq -r '.[] | select(.focused).rect.height')
-VERT=""
-if [[ "$(swaymsg -t get_outputs | jq -r '.[] | select(.focused).model')" == "DASUNG" ]]; then
-  VERT="-vertical"
-  HEIGHT=1564
-fi
 if [[ "$(swaymsg -t get_outputs | jq length)" == 1 ]]; then
   OPTIONS="$(find ./ -type f -exec basename {} \; | grep -v 'All Outputs' | sort)"
 else
   OPTIONS="$(find ./ -type f -exec basename {} \; | sort)"
 fi
 
-INPUT=$(echo "$OPTIONS" | ${HOME}/.local/bin/tofi --output $(swaymsg -t get_outputs | jq -r '.[] | select(.focused ).name') --prompt-text $SAVE --height $HEIGHT --config ${HOME}/.dotfiles/.config/tofi/sidebar${VERT}.toml)
+INPUT=$(echo "$OPTIONS" | ${HOME}/.local/bin/tofi --output $(swaymsg -t get_outputs | jq -r '.[] | select(.focused ).name') --prompt-text $SAVE --height 200 --width 380 --config ${HOME}/.dotfiles/.config/tofi/center.toml)
 
 [ "$INPUT" == '' ] && exit
 
 [ "$SAVE" == 'Save:' ] && "./$INPUT" save || "./$INPUT" copy
-

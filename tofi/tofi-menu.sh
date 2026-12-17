@@ -24,13 +24,12 @@ if [ ! -e $1 ]; then
 fi
 cd $1
 
-HEIGHT=$(swaymsg -t get_outputs | jq -r '.[] | select(.focused).rect.height')
-VERT=""
-if [[ "$(swaymsg -t get_outputs | jq -r '.[] | select(.focused).model')" == "DASUNG" ]]; then
-  VERT="-vertical"
-  HEIGHT=1564
-fi
-ACTION=$(find ./ -executable -type f | sed -E 's/\.\///' | sort | tofi --output $(swaymsg -t get_outputs | jq -r '.[] | select(.focused ).name') --ascii-input true --prompt-text "${1^}: " --height $HEIGHT --config ${HOME}/.dotfiles/.config/tofi/sidebar${VERT}.toml --selection-background-padding='5,5,0,5')
+ITEMS=$(find ./ -executable -type f | sed -E 's/\.\///' | sort)
+HEIGHT=$(echo $ITEMS | wc -l)
+HEIGHT=$((HEIGHT+2))
+HEIGHT=$((HEIGHT*40))
+
+ACTION=$(echo $ITEMS | tofi --output $(swaymsg -t get_outputs | jq -r '.[] | select(.focused ).name') --ascii-input true --prompt-text "${1^}: " --height $HEIGHT --width 380 --config ${HOME}/.dotfiles/.config/tofi/center.toml)
 
 [ "$ACTION" == '' ] && exit
 ./"$ACTION"
