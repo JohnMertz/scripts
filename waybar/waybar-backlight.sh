@@ -6,11 +6,8 @@
 LOCK=/tmp/brightness-lock
 [ -e $LOCK ] && exit || touch $LOCK
 
-# Provide fallback icon theme if ICON_THEME is not defined
-[[ -z ICON_THEME ]] && ICON_THEME=Adwaita
-
-# Use local user .icons directory if it exists, else use /usr/share/icons
-[[ -d ${HOME}/.icons/$ICON_THEME ]] && ICON_DIR=${HOME}/.icons || ICON_DIR=/usr/share/icons
+# Use local user .local/share/icons directory if it exists, else use /usr/share/icons
+[[ -d ${HOME}/.local/share/icons ]] && ICON_DIR=${HOME}/.local/share/icons/ || ICON_DIR=/usr/share/icons/
 
 ## Translate user-friendly CLI argument to brightnessctl option
 
@@ -46,24 +43,23 @@ else
 fi
 
 # 5 levels of brightness icons exist. Pick the one best suited for current brightness
-if [[ $BRIGHTNESS -le 20 ]]; then
+if [[ $BRIGHTNESS -le 33 ]]; then
   ICON='-low'
-elif [[ $BRIGHTNESS -le 40 ]]; then
-  ICON='-low'
-elif [[ $BRIGHTNESS -le 60 ]]; then
+elif [[ $BRIGHTNESS -le 66 ]]; then
   ICON='-medium'
-elif [[ $BRIGHTNESS -le 80 ]]; then
-  ICON='-high'
 else
-  ICON='-full'
+  ICON='-high'
 fi
 
-# If we already have a notification ID, re-use it
+# Automatic lookup is too slow. Just hard code this
+#ICON=$(find $ICON_DIR -name brightness${ICON}-symbolic.svg | head -n 1)
+ICON=/var/home/jpm/.local/share/icons/Gruvbox/Gruvbox-Plus-Light/status/symbolic/brightness${ICON}-symbolic.svg
+
 if [ -z $NOTIFY_ID ]; then
-  NOTIFY_ID=$(notify-send -e --app-name=waybar-backlight --category=backlight --urgency=low --hint=int:value:$BRIGHTNESS --icon=${ICON_DIR}/${ICON_THEME}/48x48@2x/devices/notification-display-brightness${ICON}.svg -p -t 1000 Backlight ${BRIGHTNESS}%)
+  NOTIFY_ID=$(notify-send -e --app-name=waybar-backlight --category=backlight --urgency=low --hint=int:value:$BRIGHTNESS --icon=$ICON -p -t 1000 Backlight ${BRIGHTNESS}%)
 # Otherwise capture the newly generated ID
 else
-  NOTIFY_ID=$(notify-send -e --app-name=waybar-backlight --category=backlight --urgency=low --hint=int:value:$BRIGHTNESS --icon=${ICON_DIR}/${ICON_THEME}/48x48@2x/status/notification-display-brightness${ICON}.svg -p -t 1000 -r $NOTIFY_ID Backlight ${BRIGHTNESS}%)
+  NOTIFY_ID=$(notify-send -e --app-name=waybar-backlight --category=backlight --urgency=low --hint=int:value:$BRIGHTNESS --icon=$ICON -p -t 1000 -r $NOTIFY_ID Backlight ${BRIGHTNESS}%)
 fi
 
 # Create/update ID file

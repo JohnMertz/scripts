@@ -53,8 +53,8 @@ else
   [[ "$SHORT" == "Dvorak" ]] && SHORT="DV"
   # Output JSON for Waybar
   if [[ $ACTIVEINDEX -ne 0 ]]; then
-    echo '{"text": "⌨  '$SHORT'", "tooltip": "Rotate keyboard layout", "class": "alternate"}'
+    echo '{"text": "⌨'$SHORT'", "tooltip": "Rotate keyboard layout", "class": "alternate"}'
   else
-    echo '{"text": "⌨  '$SHORT'", "tooltip": "Rotate keyboard layout", "class": "primary"}'
+    echo '{"text": "⌨'$SHORT'", "tooltip": "Rotate keyboard layout", "class": "primary"}'
   fi
 fi

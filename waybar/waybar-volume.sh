@@ -6,16 +6,19 @@
 function usage {
   cat <<EOF
 
-$0 [up|down|set|mute-sink|mute-source] <value> [--force]
+$0 [sink-up|sink-down|source-up|source-down|set-sink|set-source|mute-sink|mute-source] <value> [--force]
 
               Return current sink volume when no argument is provided
-up <value>    Default 10 (percent)
-down <value>  Default 10 (percent)
-set <value>   Value is required (percent)
-mute-sink     Default 'toggle'. Also supports 'yes', 'no'
-mute-source   Default 'toggle'. Also supports 'yes', 'no'
+sink-up <value>      Default 10 (percent)
+sink-down <value>    Default 10 (percent)
+source-up <value>    Default 10 (percent)
+source-down <value>  Default 10 (percent)
+set-sink <value>     Value is required (percent)
+set-source <value>   Value is required (percent)
+mute-sink            Default 'toggle'. Also supports 'yes', 'no'
+mute-source          Default 'toggle'. Also supports 'yes', 'no'
 
---force       Un-mute on volume change
+--force              Un-mute on volume change
 EOF
   rm $LOCK
   exit
@@ -25,11 +28,8 @@ EOF
 LOCK=/tmp/volume-lock
 [ -e $LOCK ] && echo "LOCKED" && exit || touch $LOCK
 
-# Provide fallback icon theme if ICON_THEME is not defined
-[[ -z ICON_THEME ]] && ICON_THEME=Adwaita
-
-# Use local user .icons directory if it exists, else use /usr/share/icons
-[[ -d ${HOME}/.icons/$ICON_THEME ]] && ICON_DIR=${HOME}/.icons || ICON_DIR=/usr/share/icons
+# Discover ICON directory
+[[ -d ${HOME}/.local/share/icons ]] && ICON_DIR=${HOME}/.local/share/icons/ || ICON_DIR=/usr/share/icons/
 
 CATEGORY="volume"
 SINK=$(pactl get-default-sink)
@@ -73,7 +73,7 @@ elif [[ "$1" == 'mute-source' ]]; then
 # If already muted and action is not to unmute, exit early
 elif [[ $MUTE == "yes" ]]; then
   if [[ "$FORCE" == 0 ]]; then
-    NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --icon=${HOME}/.icons/Gruvbox/48x48@2x/status/notification-audio-volume-off.svg -p ${NOTIFY_ID} -t 1000 Muted "Ignoring change")
+    NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --icon=${HOME}/.local/share/icons/Gruvbox/48x48@2x/status/notification-audio-volume-off.svg -p ${NOTIFY_ID} -t 1000 Muted "Ignoring change")
     sleep 1
     echo $NOTIFY_ID >$ID_FILE
     rm $LOCK
@@ -82,17 +82,29 @@ elif [[ $MUTE == "yes" ]]; then
     pactl set-sink-mute $SINK no
   fi
 
-# 'up' increases volume of output
-elif [[ "$1" == 'up' ]]; then
+# 'sink-up' increases volume of output
+elif [[ "$1" == 'sink-up' ]]; then
   ACTION="set-sink-volume $SINK"
 
-# 'down' decreases volume of output
-elif [[ "$1" == 'down' ]]; then
+# 'sink-down' decreases volume of output
+elif [[ "$1" == 'sink-down' ]]; then
   ACTION="set-sink-volume $SINK"
 
-# 'set' updates volume of output to precise value
-elif [[ "$1" == 'set' ]]; then
+# 'source-up' increases volume of output
+elif [[ "$1" == 'source-up' ]]; then
+  ACTION="set-source-volume $SOURCE"
+
+# 'sink-down' decreases volume of output
+elif [[ "$1" == 'source-down' ]]; then
+  ACTION="set-source-volume $SOURCE"
+
+# 'set-sink' updates volume of output to precise value
+elif [[ "$1" == 'set-sink' ]]; then
   ACTION="set-sink-volume $SINK"
+
+# 'set-source' updates volume of output to precise value
+elif [[ "$1" == 'set-source' ]]; then
+  ACTION="set-source-volume $SOURCE"
 
 # all other arguments print 'usage' help menu
 else
@@ -103,28 +115,47 @@ FORCE=0
 ## Handle default actions if no second argument is given
 if [ -z $2 ]; then
 
-  # exit with 'usage' help menu if 'set' provided without value
-  [ "$1" == 'set' ] && usage
+  # exit with 'usage' help menu if 'set-sink' provided without value
+  [ "$1" == 'set-sink' ] && usage
+
+  # exit with 'usage' help menu if 'set-source' provided without value
+  [ "$1" == 'set-source' ] && usage
 
   # default to 'toggle' action if 'mute' provided without second argument
   if [ "$1" == 'mute-sink' ] || [ "$1" == 'mute-source' ]; then
     ACTION="${ACTION} toggle"
 
   # If first argument was 'up' treat as increment value
-  elif [ "$1" == 'up' ]; then
+  elif [ "$1" == 'sink-up' ]; then
     # Try to increment by 10%
     ((VOLUME += 10))
     # Clamp to 150% if this is exceeded
     [[ $VOLUME -gt 150 ]] && VOLUME=150
     ACTION="${ACTION} ${VOLUME}%"
 
-  # If first argument was 'down' treat as decrement value
-  elif [ "$1" == 'down' ]; then
+  # If first argument was 'sink-down' treat as decrement value
+  elif [ "$1" == 'sink-down' ]; then
     # Try to increment by 10%
     ((VOLUME -= 10))
     # Clamp to 0% if this is exceeded
     [[ $VOLUME -lt 0 ]] && VOLUME=0
     ACTION="${ACTION} ${VOLUME}%"
+
+  # If first argument was 'up' treat as increment value
+  elif [ "$1" == 'source-up' ]; then
+    # Try to increment by 10%
+    ((SENSITIVITY += 10))
+    # Clamp to 150% if this is exceeded
+    [[ $SENSITIVITY -gt 100 ]] && SENSITIVITY=100
+    ACTION="${ACTION} ${SENSITIVITY}%"
+
+  # If first argument was 'sink-down' treat as decrement value
+  elif [ "$1" == 'source-down' ]; then
+    # Try to increment by 10%
+    ((SENSITIVITY -= 10))
+    # Clamp to 0% if this is exceeded
+    [[ $SENSITIVITY -lt 0 ]] && SENSITIVITY=0
+    ACTION="${ACTION} ${SENSITIVITY}%"
 
   fi
 
@@ -140,8 +171,8 @@ else
       usage
     fi
 
-  elif [ "$1" == 'up' ]; then
-    # 'up' expects a numeric second argument
+  elif [ "$1" == 'sink-up' ]; then
+    # 'sink-up' expects a numeric second argument
     if [[ "$2" == '--force' ]]; then
       FORCE=1
     elif [[ $2 =~ ^[0-9]+$ ]]; then
@@ -155,8 +186,8 @@ else
       usage
     fi
 
-  elif [ "$1" == 'down' ]; then
-    # 'down' expects a numeric second argument
+  elif [ "$1" == 'sink-down' ]; then
+    # 'sink-down' expects a numeric second argument
     if [[ "$2" == '--force' ]]; then
       FORCE=1
     elif [[ $2 =~ ^[0-9]+$ ]]; then
@@ -170,8 +201,38 @@ else
       usage
     fi
 
-  elif [ "$1" == 'set' ]; then
-    # 'set' expects a numeric second argument
+  elif [ "$1" == 'source-up' ]; then
+    # 'source-up' expects a numeric second argument
+    if [[ "$2" == '--force' ]]; then
+      FORCE=1
+    elif [[ $2 =~ ^[0-9]+$ ]]; then
+      # Attempt to increment by second argument
+      ((SENSITIVITY += $2))
+      # Clamp to 100% if this is exceeded
+      [[ $SENSITIVITY -gt 100 ]] && SENSITIVITY=100
+      ACTION="${ACTION} ${SENSITIVITY}%"
+    # non-numerals fail with 'usage' help menu
+    else
+      usage
+    fi
+
+  elif [ "$1" == 'source-down' ]; then
+    # 'source-down' expects a numeric second argument
+    if [[ "$2" == '--force' ]]; then
+      FORCE=1
+    elif [[ $2 =~ ^[0-9]+$ ]]; then
+      # Attempt to increment by second argument
+      ((SENSITIVITY -= $2))
+      # Clamp to 150% if this is exceeded
+      [[ $SENSITIVITY -lt 0 ]] && SENSITIVITY=0
+      ACTION="${ACTION} ${SENSITIVITY}%"
+    # non-numerals fail with 'usage' help menu
+    else
+      usage
+    fi
+
+  elif [ "$1" == 'set-sink' ]; then
+    # 'set-sink' expects a numeric second argument
     if [[ "$2" =~ '^[0-9]+$' ]]; then
       # Attempt to volume to second argument
       VOLUME=$2
@@ -180,6 +241,21 @@ else
       # Clamp to 150% if above
       [[ $VOLUME -gt 150 ]] && VOLUME=150
       ACTION="${ACTION} ${VOLUME}"
+    # non-numerals fail with 'usage' help menu
+    else
+      usage
+    fi
+
+  elif [ "$1" == 'set-source' ]; then
+    # 'set-source' expects a numeric second argument
+    if [[ "$2" =~ '^[0-9]+$' ]]; then
+      # Attempt to volume to second argument
+      SENSITIVITY=$2
+      # Clamp to 0% if below
+      [[ $SENSITIVITY -lt 0 ]] && SENSITIVITY=0
+      # Clamp to 100% if above
+      [[ $SENSITIVITY -gt 100 ]] && SENSITIVITY=100
+      ACTION="${ACTION} ${SENSITIVITY}"
     # non-numerals fail with 'usage' help menu
     else
       usage
@@ -200,33 +276,53 @@ MUTE_SINK=$(pactl get-sink-mute $SINK | awk '{print $2}')
 
 # Assign appropriate icon based on new volume value
 if [[ $VOLUME -eq 0 ]] || [[ $MUTE_SINK == "yes" ]]; then
-  ICON="off"
+  ICON="muted"
 elif [[ $VOLUME -le 34 ]]; then
   ICON="low"
 elif [[ $VOLUME -le 67 ]]; then
   ICON="medium"
-else
+elif [[ $VOLUME -le 100 ]]; then
   ICON="high"
+else
+  ICON="overamplified"
 fi
-ICON=${ICON_DIR}/${ICON_THEME}/48x48@2x/status/notification-audio-volume-${ICON}.svg
+
+# Automatic lookup is too slow. Just hard code this
+#ICON=$(find $ICON_DIR -name audio-volume-${ICON}-symbolic.svg | head -n 1)
+ICON=${HOME}/.local/share/icons/Gruvbox/Gruvbox-Plus-Light/status/symbolic/audio-volume-${ICON}-symbolic.svg
 
 # Unique notifications if the action was to toggle mute
 if [ "$1" == 'mute-source' ]; then
   MUTE_SOURCE=$(pactl get-source-mute $SOURCE | awk '{print $2}')
   if [ "$MUTE_SOURCE" == "yes" ]; then
-    ICON=${ICON_DIR}/${ICON_THEME}/48x48@2x/status/notification-microphone-sensitivity-muted.svg
+    ICON=${HOME}/.local/share/icons/Gruvbox/Gruvbox-Plus-Light/status/symbolic/microphone-sensitivity-none-symbolic.svg
+    echo $ICON
     NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --hint=int:value:0 --icon=$ICON -p ${NOTIFY_ID} -t 1000 "$SOURCE_DESC" muted)
   else
-    ICON=${ICON_DIR}/${ICON_THEME}/48x48@2x/status/notification-microphone-sensitivity-high.svg
+    if [[ $SENSITIVITY -eq 0 ]]; then
+      ICON="muted"
+    elif [[ $SENSITIVITY -le 33 ]]; then
+      ICON="low"
+    elif [[ $SENSITIVITY -le 67 ]]; then
+      ICON="medium"
+    else
+      ICON="high"
+    fi
+    ICON=${HOME}/.local/share/icons/Gruvbox/Gruvbox-Plus-Light/status/symbolic/microphone-sensitivity-${ICON}-symbolic.svg
+    echo $ICON
     NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --hint=int:value:$SENSITIVITY --icon=$ICON -p ${NOTIFY_ID} -t 1000 "$SOURCE_DESC" ${SENSITIVITY}%)
   fi
 
 elif [ "$1" == 'mute-sink' ] && [ "$MUTE_SINK" == "yes" ]; then
   NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --hint=int:value:0 --icon=$ICON -p ${NOTIFY_ID} -t 1000 "$SINK_DESC" muted)
 
-# Otherwise provide volume
-else
+# If sink action, provide volume
+elif [ "$1" == 'set-sink' ] || [ "$1" == "sink-up" ] || [ "$1" == "sink-down" ]; then
   NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --hint=int:value:$VOLUME --icon=$ICON -p ${NOTIFY_ID} -t 1000 "$SINK_DESC" ${VOLUME}%)
+
+# Otherwise provide sensitivity
+else
+  NOTIFY_ID=$(notify-send -e --app-name=waybar-volume --category=$CATEGORY --urgency=low --hint=int:value:$VOLUME --icon=$ICON -p ${NOTIFY_ID} -t 1000 "$SOURCE_DESC" ${SENSITIVITY}%)
 fi
 
 # Update notification ID

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# TODO: I'm going to be moving weather data locally
+# TODO: Add on-click notification with hourly forecast and on-right-click for daily
+
 URL="https://old.john.me.tz/weather/weather.json"
 
 curl $URL -o ${HOME}/.local/state/latest_weather 2>/dev/null
@@ -72,7 +75,7 @@ else
   ICON="？"
 fi
 
-echo '{"text": "'$ICON'  '$TEMP'°C", "tooltip": "Condition: '$DESC', Wind: '$WIND'km/h '$WDIR'", "class": "'$MAIN'"}'
+echo "{\"text\": \"${ICON}${TEMP}°C\", \"tooltip\": \"Condition: $DESC, Wind: $WINDkm/h $WDIR\", \"class\": \"$MAIN\"}"
 
 #⛈  - Thunderstorm
 #🌤 - Partly Cloudy

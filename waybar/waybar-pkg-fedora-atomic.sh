@@ -39,6 +39,7 @@ elif [ "$SUDO_USER" != '' ]; then
 elif [ $UID -eq 0 ]; then
   echo "Don't run as root. Run normally, but with a sudoer user"
 elif [ "$1" == 'upgrade' ]; then
+  [ "$REBOOT" ] && swaynag -m "Reboot to new image?" -z "Yes" "systemctl reboot" -z "No" "exit" && exit
   rpm-ostree upgrade
   count
   echo $COUNT > $COUNTFILE

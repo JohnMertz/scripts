@@ -2,6 +2,9 @@
 
 # Wrapper for ACPI to simplify interaction with waybar element
 
+# Discover ICON directory
+[[ -d ${HOME}/.local/share/icons ]] && ICON_DIR=${HOME}/.local/share/icons/ || ICON_DIR=/usr/share/icons/
+
 # Get full battery info
 ACPI=$(acpi -b | head -n 1)
 
@@ -9,6 +12,9 @@ ACPI=$(acpi -b | head -n 1)
 STATUS=$(echo $ACPI | cut -d':' -f2 | sed 's/^\s\([^,]*\),.*/\1/')
 LEVEL=$(echo $ACPI | cut -d',' -f2 | sed 's/\s//g' | sed 's/%.*$//')
 TIME=$(echo $ACPI | cut -d',' -f3 | cut -d' ' -f 2)
+
+[[ $LEVEL -gt 10 ]] && [[ -e ${HOME}/.local/state/low-battery ]] && rm ${HOME}/.local/state/low-battery
+[[ $LEVEL -le 10 ]] && [[ ! -e ${HOME}/.local/state/low-battery ]] && [[ $1 != 'notify' ]] && touch ${HOME}/.local/state/low-battery && $0 notify
 
 # Prepare for JSON output
 CLASS="unknown"
@@ -62,7 +68,7 @@ elif [[ $1 == bar ]]; then
   # When full we are running on AC and the battery (if there is one) will never die.
   "Full")
     CLASS="ac"
-    STATUS=" "
+    STATUS=""
     TIME="ꝏ "
     ;;
   # ACPI doesn't provide an estimated change time. Treat this the same as AC with a different ICON.
@@ -77,12 +83,16 @@ elif [[ $1 == bar ]]; then
     ;;
   esac
   # Output JSON
-  printf '{"text":"%b%%","icon":"%b ","percentage":"%b","tooltip":"Time until discharged: %b","class":"%b"}' "${STATUS}  ${LEVEL}" $STATUS $LEVEL "$TIME" $CLASS
+  printf '{"text":"%b%%","icon":"%b ","percentage":"%b","tooltip":"Time until discharged: %b","class":"%b"}' "${STATUS}${LEVEL}" $STATUS $LEVEL "$TIME" $CLASS
 
 # 'notify' provides the human-friendly status as a notify-send notification
 elif [[ $1 == 'notify' ]]; then
-  notify-send Battery "$(echo $ACPI | cut -d':' -f2- | sed 's/\s//')"
-
+  LEVEL=$((LEVEL/10))
+  [[ $LEVEL -lt 10 ]] && LEVEL=$((LEVEL+1))
+  ICON=$(find $ICON_DIR -name battery-level-${LEVEL}0-symbolic.svg | head -n 1)
+  URGENCY=normal
+  [[ $LEVEL -lt 2 ]] && URGENCY=urgent
+  notify-send Battery --urgency=$URGENCY --icon=$ICON "$(echo $ACPI | cut -d':' -f2- | sed 's/\s//')"
 else
   echo "invalid option $1"
 fi
