@@ -1,7 +1,5 @@
 #!/bin/bash
 
-# TODO: upgradeable isn't actually updating at the moment for sway-atomic
-
 # Identify OS and Variant
 OS="$(grep '^ID=' /etc/os-release | cut -d= -f2)"
 VARIANT="$(grep '^VARIANT_ID=' /etc/os-release | cut -d= -f2)"
